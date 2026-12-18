@@ -9,17 +9,15 @@ const DEFAULT_MATERIALS = ['Clinker', 'Gypsum', 'Batu Kapur', 'Trass'];
 const DEFAULT_PROPERTIES = ['LOI', 'SO3', 'BTL', 'H2O'];
 
 const DEFAULT_DATA = {
-  Clinker: { LOI: 0.24, SO3: 0.30, BTL: 0.25, H2O: 0.10 },
-  Gypsum: { LOI: 20.58, SO3: 42.68, BTL: 4.27, H2O: 15.00 },
-  'Batu Kapur': { LOI: 40.60, SO3: 0.30, BTL: 0.83, H2O: 9.00 },
-  Trass: { LOI: 10.60, SO3: 0.07, BTL: 66.30, H2O: 29.00 },
-  CKD: { LOI: 37.08, SO3: 0.03, BTL: 12.10, H2O: 0.20 },
-  'Fly Ash': { LOI: 0.38, SO3: 0.58, BTL: 64.00, H2O: 0.40 },
+  Clinker: { LOI: '', SO3: '', BTL: '', H2O: '' },
+  Gypsum: { LOI: '', SO3: '', BTL: '', H2O: '' },
+  'Batu Kapur': { LOI: '', SO3: '', BTL: '', H2O: '' },
+  Trass: { LOI: '', SO3: '', BTL: '', H2O: '' },
 };
 
 // ===== App State =====
 let materialData = JSON.parse(JSON.stringify(DEFAULT_DATA));
-let materials = [...DEFAULT_MATERIALS, 'CKD', 'Fly Ash']; // CKD & FA added as default custom materials
+let materials = [...DEFAULT_MATERIALS];
 let lastResult = null; // stores last solver result
 
 // ===== Cost Data =====
@@ -247,6 +245,11 @@ function runSimulation() {
     dryProp[input.dataset.material] = parseFloat(input.value) || 0;
   });
 
+  const activeSimMats = materials.filter(m => (dryProp[m] || 0) > 0);
+  if (!validateMaterialComposition(activeSimMats.length > 0 ? activeSimMats : materials)) {
+    return;
+  }
+
   // Check total
   let total = 0;
   Object.values(dryProp).forEach(v => total += v);
@@ -407,6 +410,11 @@ function runSimulationWet() {
     wetProp[input.dataset.material] = parseFloat(input.value) || 0;
   });
 
+  const activeWetMats = materials.filter(m => (wetProp[m] || 0) > 0);
+  if (!validateMaterialComposition(activeWetMats.length > 0 ? activeWetMats : materials)) {
+    return;
+  }
+
   // Check total
   let totalWet = 0;
   Object.values(wetProp).forEach(v => totalWet += v);
@@ -543,7 +551,7 @@ function addMaterial() {
 
   // Add to state
   materials.push(name);
-  materialData[name] = { LOI: 0, SO3: 0, BTL: 0, H2O: 0 };
+  materialData[name] = { LOI: '', SO3: '', BTL: '', H2O: '' };
   saveData();
 
   // Refresh all UI
@@ -610,10 +618,11 @@ function renderCompositionTable() {
   DEFAULT_PROPERTIES.forEach(prop => {
     let row = `<tr><td><div class="row-label">${prop}${prop === 'H2O' ? ' <span class="badge">%</span>' : ''}</div></td>`;
     materials.forEach(m => {
-      const val = materialData[m][prop];
+      const rawVal = materialData[m][prop];
+      const displayVal = (rawVal === '' || rawVal === null || rawVal === undefined) ? '' : rawVal;
       row += `<td><input type="number" step="0.5" class="cell-input" 
                 data-material="${m}" data-prop="${prop}" 
-                value="${val}" title="${m} ${prop}"></td>`;
+                value="${displayVal}" placeholder="0.00" title="${m} ${prop}"></td>`;
     });
     row += '</tr>';
     tbody.innerHTML += row;
@@ -624,8 +633,8 @@ function renderCompositionTable() {
     input.addEventListener('change', (e) => {
       const mat = e.target.dataset.material;
       const prop = e.target.dataset.prop;
-      const val = parseFloat(e.target.value) || 0;
-      materialData[mat][prop] = val;
+      const raw = e.target.value.trim();
+      materialData[mat][prop] = raw === '' ? '' : parseFloat(raw);
       saveData();
     });
   });
@@ -769,10 +778,40 @@ function convertLockedWetToDry(lockedWet) {
  * 
  * This is LINEAR in w_i, perfect for our solver!
  */
+function validateMaterialComposition(materialsToCheck = materials) {
+  const missing = [];
+  materialsToCheck.forEach(m => {
+    const data = materialData[m] || {};
+    const emptyProps = DEFAULT_PROPERTIES.filter(prop => {
+      const v = data[prop];
+      return v === '' || v === null || v === undefined || Number.isNaN(Number(v));
+    });
+    if (emptyProps.length > 0) {
+      missing.push(`• ${m}: ${emptyProps.join(', ')}`);
+    }
+  });
+
+  if (missing.length > 0) {
+    alert(
+      `⚠️ Komposisi material belum lengkap!\n\n` +
+      `Harap isi nilai yang masih kosong terlebih dahulu:\n` +
+      `${missing.join('\n')}`
+    );
+    return false;
+  }
+  return true;
+}
+
 function runSolver() {
   const targets = getTargets();
   const lockedWet = getLockedMaterials(); // wet proportions
   const statusEl = document.getElementById('solverStatus');
+
+  // Validate material composition for active materials (not locked at 0%)
+  const activeMaterials = materials.filter(m => !(m in lockedWet && lockedWet[m] === 0));
+  if (!validateMaterialComposition(activeMaterials)) {
+    return;
+  }
 
   // Validate targets
   if (targets.LOI === 0 && targets.BTL === 0 && targets.SO3 === 0) {
@@ -1454,6 +1493,11 @@ function runAnalysis() {
     });
   }
 
+  const activeAnalysisMats = materials.filter(m => !(m in lockedWet && lockedWet[m] === 0));
+  if (!validateMaterialComposition(activeAnalysisMats)) {
+    return;
+  }
+
   const recalcResult = solveWithTargets(avgParams, lockedWet);
 
   if (!recalcResult) {
@@ -2043,8 +2087,13 @@ function showStatus(el, type, message) {
 }
 
 function resetAll() {
+  materials = [...DEFAULT_MATERIALS];
   materialData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveData();
   renderCompositionTable();
+  setupLockControls();
+  renderActualTable();
+  setupPasteHandler();
 
   document.getElementById('targetLOI').value = '';
   document.getElementById('targetBTL').value = '';
