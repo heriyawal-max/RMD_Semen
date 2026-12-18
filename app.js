@@ -19,6 +19,7 @@ const DEFAULT_DATA = {
 let materialData = JSON.parse(JSON.stringify(DEFAULT_DATA));
 let materials = [...DEFAULT_MATERIALS];
 let lastResult = null; // stores last solver result
+let compositionLogs = []; // stores material composition change history
 
 // ===== Cost Data =====
 let costData = {
@@ -89,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupSimulation();
   setupCostConfig();
   setupRmdExport();
+  setupLogPage();
 });
 
 // ===== SIDEBAR NAVIGATION =====
@@ -115,6 +117,7 @@ function setupSidebar() {
       if (pageId === 'pageSimulation') renderSimTable();
       if (pageId === 'pageSimulationWet') renderSimulationWetTable();
       if (pageId === 'pageCostConfig') renderCostConfig();
+      if (pageId === 'pageLog') renderLogTable();
     });
   });
 
@@ -194,6 +197,7 @@ function saveData() {
   localStorage.setItem('rmd_materialData', JSON.stringify(materialData));
   localStorage.setItem('rmd_costData', JSON.stringify(costData));
   localStorage.setItem('rmd_indexClinkerConfig', JSON.stringify(indexClinkerConfig));
+  localStorage.setItem('rmd_compositionLogs', JSON.stringify(compositionLogs));
 }
 
 function loadData() {
@@ -201,6 +205,7 @@ function loadData() {
   const savedData = localStorage.getItem('rmd_materialData');
   const savedCost = localStorage.getItem('rmd_costData');
   const savedFormula = localStorage.getItem('rmd_indexClinkerConfig');
+  const savedLogs = localStorage.getItem('rmd_compositionLogs');
 
   if (savedMaterials && savedData) {
     try {
@@ -224,6 +229,15 @@ function loadData() {
       indexClinkerConfig = JSON.parse(savedFormula);
     } catch (e) {
       console.error('Error loading index clinker config', e);
+    }
+  }
+
+  if (savedLogs) {
+    try {
+      const parsed = JSON.parse(savedLogs);
+      if (Array.isArray(parsed)) compositionLogs = parsed;
+    } catch (e) {
+      console.error('Error loading composition logs', e);
     }
   }
 }
@@ -552,6 +566,13 @@ function addMaterial() {
   // Add to state
   materials.push(name);
   materialData[name] = { LOI: '', SO3: '', BTL: '', H2O: '' };
+  addCompositionLog({
+    action: 'add',
+    material: name,
+    param: '-',
+    oldValue: '-',
+    newValue: 'Material baru'
+  });
   saveData();
 
   // Refresh all UI
@@ -567,6 +588,13 @@ function removeMaterial() {
 
   const removed = materials.pop();
   delete materialData[removed];
+  addCompositionLog({
+    action: 'delete',
+    material: removed,
+    param: '-',
+    oldValue: 'Aktif',
+    newValue: 'Dihapus'
+  });
   saveData();
 
   refreshAll();
@@ -633,9 +661,21 @@ function renderCompositionTable() {
     input.addEventListener('change', (e) => {
       const mat = e.target.dataset.material;
       const prop = e.target.dataset.prop;
+      const prevVal = materialData[mat][prop];
       const raw = e.target.value.trim();
-      materialData[mat][prop] = raw === '' ? '' : parseFloat(raw);
-      saveData();
+      const nextVal = raw === '' ? '' : parseFloat(raw);
+
+      if (prevVal !== nextVal) {
+        materialData[mat][prop] = nextVal;
+        addCompositionLog({
+          action: 'edit',
+          material: mat,
+          param: prop,
+          oldValue: (prevVal === '' || prevVal === null || prevVal === undefined) ? '-' : prevVal,
+          newValue: (nextVal === '' || nextVal === null || nextVal === undefined) ? '-' : nextVal
+        });
+        saveData();
+      }
     });
   });
 }
@@ -666,6 +706,13 @@ function renameMaterial(oldName) {
   const defIdx = DEFAULT_MATERIALS.indexOf(oldName);
   if (defIdx !== -1) DEFAULT_MATERIALS[defIdx] = trimmed;
 
+  addCompositionLog({
+    action: 'rename',
+    material: trimmed,
+    param: 'Nama',
+    oldValue: oldName,
+    newValue: trimmed
+  });
   saveData();
   refreshAll();
 }
@@ -679,6 +726,13 @@ function removeMaterialByName(name) {
   materials.splice(idx, 1);
   delete materialData[name];
 
+  addCompositionLog({
+    action: 'delete',
+    material: name,
+    param: '-',
+    oldValue: 'Aktif',
+    newValue: 'Dihapus'
+  });
   saveData();
   refreshAll();
 }
@@ -2089,6 +2143,13 @@ function showStatus(el, type, message) {
 function resetAll() {
   materials = [...DEFAULT_MATERIALS];
   materialData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  addCompositionLog({
+    action: 'reset',
+    material: 'Semua Material',
+    param: '-',
+    oldValue: '-',
+    newValue: 'Reset ke default'
+  });
   saveData();
   renderCompositionTable();
   setupLockControls();
@@ -2347,4 +2408,169 @@ function updateCostDisplay(containerId, wetProportions) {
       </div>
     `;
   }
+}
+
+// ===== 9. LOG PERUBAHAN KOMPOSISI MATERIAL =====
+const MAX_COMPOSITION_LOGS = 2000;
+
+function addCompositionLog({ action, material, param, oldValue, newValue }) {
+  const entry = {
+    id: Date.now() + Math.random().toString(36).slice(2, 7),
+    timestamp: new Date().toISOString(),
+    action,
+    material,
+    param: param || '-',
+    oldValue: oldValue !== undefined && oldValue !== '' ? String(oldValue) : '-',
+    newValue: newValue !== undefined && newValue !== '' ? String(newValue) : '-'
+  };
+
+  compositionLogs.unshift(entry);
+  if (compositionLogs.length > MAX_COMPOSITION_LOGS) {
+    compositionLogs = compositionLogs.slice(0, MAX_COMPOSITION_LOGS);
+  }
+}
+
+function setupLogPage() {
+  const searchInput = document.getElementById('logSearchInput');
+  const materialFilter = document.getElementById('logMaterialFilter');
+  const btnExport = document.getElementById('btnExportLogCSV');
+  const btnClear = document.getElementById('btnClearLogs');
+
+  if (searchInput) searchInput.addEventListener('input', renderLogTable);
+  if (materialFilter) materialFilter.addEventListener('change', renderLogTable);
+  if (btnExport) btnExport.addEventListener('click', exportLogsCSV);
+  if (btnClear) btnClear.addEventListener('click', clearCompositionLogs);
+
+  renderLogTable();
+}
+
+function formatLogTimestamp(isoStr) {
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+function getActionBadgeHTML(action) {
+  const map = {
+    edit: { label: 'Ubah Nilai', cls: 'log-badge-edit' },
+    add: { label: 'Tambah Material', cls: 'log-badge-add' },
+    delete: { label: 'Hapus Material', cls: 'log-badge-delete' },
+    rename: { label: 'Rename', cls: 'log-badge-rename' },
+    reset: { label: 'Reset', cls: 'log-badge-reset' }
+  };
+  const info = map[action] || { label: action, cls: 'log-badge-edit' };
+  return `<span class="log-badge ${info.cls}">${info.label}</span>`;
+}
+
+function renderLogTable() {
+  const tbody = document.getElementById('logTableBody');
+  const filterSelect = document.getElementById('logMaterialFilter');
+  const searchInput = document.getElementById('logSearchInput');
+  const summaryBar = document.getElementById('logSummaryBar');
+  if (!tbody) return;
+
+  // Refresh material filter options while preserving selection
+  if (filterSelect) {
+    const currentSelection = filterSelect.value || 'ALL';
+    const loggedMaterials = Array.from(new Set(compositionLogs.map(l => l.material))).filter(Boolean);
+    filterSelect.innerHTML = '<option value="ALL">Semua Material</option>';
+    loggedMaterials.forEach(mat => {
+      const opt = document.createElement('option');
+      opt.value = mat;
+      opt.textContent = mat;
+      filterSelect.appendChild(opt);
+    });
+    if (loggedMaterials.includes(currentSelection)) {
+      filterSelect.value = currentSelection;
+    } else {
+      filterSelect.value = 'ALL';
+    }
+  }
+
+  const keyword = (searchInput ? searchInput.value : '').trim().toLowerCase();
+  const selectedMat = filterSelect ? filterSelect.value : 'ALL';
+
+  const filtered = compositionLogs.filter(entry => {
+    if (selectedMat !== 'ALL' && entry.material !== selectedMat) return false;
+    if (keyword) {
+      const hay = `${entry.material} ${entry.param} ${entry.action} ${entry.oldValue} ${entry.newValue}`.toLowerCase();
+      if (!hay.includes(keyword)) return false;
+    }
+    return true;
+  });
+
+  if (summaryBar) {
+    summaryBar.textContent = `Menampilkan ${filtered.length} dari ${compositionLogs.length} catatan perubahan.`;
+  }
+
+  tbody.innerHTML = '';
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="log-empty">Belum ada catatan perubahan komposisi material.</td>
+      </tr>`;
+    return;
+  }
+
+  filtered.forEach(entry => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="white-space: nowrap;">${formatLogTimestamp(entry.timestamp)}</td>
+      <td>${getActionBadgeHTML(entry.action)}</td>
+      <td><strong>${entry.material}</strong></td>
+      <td>${entry.param}</td>
+      <td class="log-old-val">${entry.oldValue}</td>
+      <td class="log-new-val">${entry.newValue}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function exportLogsCSV() {
+  if (compositionLogs.length === 0) {
+    alert('Belum ada data log untuk diekspor.');
+    return;
+  }
+
+  const headers = ['Waktu', 'Aksi', 'Material', 'Parameter', 'Nilai Lama', 'Nilai Baru'];
+  const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+  const rows = compositionLogs.map(entry => [
+    formatLogTimestamp(entry.timestamp),
+    entry.action,
+    entry.material,
+    entry.param,
+    entry.oldValue,
+    entry.newValue
+  ].map(escapeCSV).join(','));
+
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `Log_Komposisi_RMD_${dateStr}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function clearCompositionLogs() {
+  if (compositionLogs.length === 0) return;
+  if (!confirm('Hapus seluruh riwayat log perubahan komposisi material?')) return;
+
+  compositionLogs = [];
+  saveData();
+  renderLogTable();
 }

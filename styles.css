@@ -2016,3 +2016,105 @@ th:hover .col-header-actions {
   margin-top: -4px;
 }
 
+/* ===== Material Composition Change Log ===== */
+.log-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.log-search-input {
+  flex: 1;
+  min-width: 200px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 8px 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+}
+
+.log-search-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(211, 47, 47, 0.15);
+}
+
+.log-filter-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  padding: 8px 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  min-width: 160px;
+}
+
+.log-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.log-summary-bar {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+}
+
+.log-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.log-badge-edit {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.log-badge-add {
+  background: var(--success-bg);
+  color: #15803d;
+}
+
+.log-badge-delete {
+  background: var(--danger-bg);
+  color: #b91c1c;
+}
+
+.log-badge-rename {
+  background: var(--warning-bg);
+  color: #b45309;
+}
+
+.log-badge-reset {
+  background: rgba(100, 116, 139, 0.15);
+  color: #334155;
+}
+
+.log-old-val {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.log-new-val {
+  color: var(--text-accent);
+  font-weight: 700;
+}
+
+.log-empty {
+  text-align: center;
+  padding: 32px 16px !important;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+

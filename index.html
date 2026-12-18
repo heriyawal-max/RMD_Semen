@@ -52,6 +52,10 @@
         <span class="sidebar-icon">⚙️</span>
         <span class="sidebar-text">Konfigurasi</span>
       </li>
+      <li class="sidebar-item" data-page="pageLog">
+        <span class="sidebar-icon">📜</span>
+        <span class="sidebar-text">Log Perubahan</span>
+      </li>
     </ul>
     <div class="sidebar-footer">
       <div class="product-type-sidebar">
@@ -630,6 +634,65 @@
           <button class="btn btn-primary btn-sm" id="btnAddAdditionalCost" style="margin-top: 16px;">
             ➕ Tambah Item Biaya
           </button>
+        </section>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- ===== PAGE 6: LOG PERUBAHAN ===== -->
+    <!-- ========================================== -->
+    <div class="page" id="pageLog">
+      <div class="app-container">
+        <header class="app-header">
+          <h1 style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+            <img src="logo.png" alt="QCST Logo" style="width: 36px; height: auto; object-fit: contain;">
+            Log Perubahan
+          </h1>
+          <div class="header-line"></div>
+        </header>
+
+        <section class="section animate-in">
+          <div class="section-header">
+            <div class="section-icon">📜</div>
+            <div>
+              <div class="section-title">Riwayat Perubahan Komposisi Material</div>
+            </div>
+          </div>
+
+          <div class="log-controls">
+            <input type="text" id="logSearchInput" class="log-search-input" placeholder="Cari material atau parameter...">
+            <select id="logMaterialFilter" class="log-filter-select">
+              <option value="ALL">Semua Material</option>
+            </select>
+            <div class="log-actions">
+              <button type="button" class="btn btn-success btn-sm" id="btnExportLogCSV">
+                📥 Export CSV
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnClearLogs">
+                🗑️ Hapus Log
+              </button>
+            </div>
+          </div>
+
+          <div id="logSummaryBar" class="log-summary-bar"></div>
+
+          <div class="table-wrapper">
+            <table id="logTable">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Aksi</th>
+                  <th>Material</th>
+                  <th>Parameter</th>
+                  <th>Nilai Lama</th>
+                  <th>Nilai Baru</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </div>
