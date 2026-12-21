@@ -2066,6 +2066,10 @@ async function exportRmdPNG() {
     return;
   }
 
+  const animatedElements = captureArea.querySelectorAll('.animate-in');
+  const prevWidth = captureArea.style.width;
+  const prevMinWidth = captureArea.style.minWidth;
+
   try {
     updateRmdPrintHeader();
 
@@ -2082,10 +2086,20 @@ async function exportRmdPNG() {
     });
 
     // Temporarily remove .animate-in classes so cloned DOM does not start with opacity: 0
-    const animatedElements = captureArea.querySelectorAll('.animate-in');
     animatedElements.forEach(el => el.classList.remove('animate-in'));
-
     captureArea.classList.add('exporting-png');
+
+    // Compute dynamic width so all material columns fit cleanly without clipping
+    const baseWidth = Math.max(1050, 220 + materials.length * 135);
+    captureArea.style.width = `${baseWidth}px`;
+    captureArea.style.minWidth = `${baseWidth}px`;
+
+    const compTable = document.getElementById('compositionTable');
+    const neededWidth = compTable ? Math.max(baseWidth, compTable.scrollWidth + 110) : baseWidth;
+    if (neededWidth > baseWidth) {
+      captureArea.style.width = `${neededWidth}px`;
+      captureArea.style.minWidth = `${neededWidth}px`;
+    }
 
     if (typeof html2canvas !== 'function') {
       throw new Error('Library html2canvas belum dimuat.');
@@ -2097,11 +2111,9 @@ async function exportRmdPNG() {
       allowTaint: false,
       logging: false,
       backgroundColor: '#ffffff',
-      windowWidth: 1200
+      width: neededWidth,
+      windowWidth: neededWidth + 80
     });
-
-    captureArea.classList.remove('exporting-png');
-    animatedElements.forEach(el => el.classList.add('animate-in'));
 
     const productType = getProductType();
     const now = new Date();
@@ -2120,10 +2132,13 @@ async function exportRmdPNG() {
     const statusEl = document.getElementById('solverStatus');
     if (statusEl) showStatus(statusEl, 'success', `✅ Gambar PNG (${filename}) berhasil diunduh!`);
   } catch (err) {
-    captureArea.classList.remove('exporting-png');
     console.error('Error exporting PNG:', err);
     alert('Gagal mengekspor gambar PNG: ' + err.message);
   } finally {
+    captureArea.classList.remove('exporting-png');
+    captureArea.style.width = prevWidth;
+    captureArea.style.minWidth = prevMinWidth;
+    animatedElements.forEach(el => el.classList.add('animate-in'));
     if (exportBtn) {
       exportBtn.disabled = false;
       exportBtn.innerHTML = originalText;
